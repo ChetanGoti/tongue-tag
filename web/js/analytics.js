@@ -23,7 +23,7 @@ function environment() {
 export class Analytics {
   constructor() {
     this.blocked = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
-    this.queue = []; this.session = uuid(); this.failures = 0;
+    this.queue = []; this.session = uuid(); this.failures = 0; this.quietUntil = 0;
     this.waiting = false;      // true until a first-time visitor has read the privacy notice: nothing is sent
     this.env = environment();
     setInterval(() => this.flush(), 8000);
@@ -50,11 +50,12 @@ export class Analytics {
   }
 
   flush(leaving = false) {
-    if (!this.queue.length || !this.on || this.waiting) return;
+    if (!this.queue.length || !this.on || this.waiting || (!leaving && Date.now() < this.quietUntil)) return;
     const events = this.queue.splice(0, 20);
     const body = JSON.stringify({v: 1, visitor: this.visitor(), session: this.session, sent: Date.now(), env: this.env, events});
     if (leaving) { navigator.sendBeacon(ENDPOINT, new Blob([body], {type: 'application/json'})); return; }
     fetch(ENDPOINT, {method: 'POST', headers: {'content-type': 'application/json'}, body}).then((r) => {
+      if (r.status === 429) { this.quietUntil = Date.now() + 60e3; this.queue.unshift(...events); return; }   // busy: try again in a minute
       if (!r.ok) throw new Error(r.status);
       this.failures = 0;
     }).catch(() => { this.failures++; if (this.failures < 3) this.queue.unshift(...events); });
