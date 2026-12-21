@@ -112,7 +112,7 @@ let langs, regions; try { langs = new Intl.DisplayNames('en', {type: 'language'}
 const named = (dn, v) => { try { return dn?.of(v) || v; } catch { return v; } };
 
 function render(r) {
-  $('live').textContent = `${r.live} here in the last 5 minutes. ${fmt(r.ever)} visitors and ${fmt(r.shared)} shared scores ever.`;
+  $('live').textContent = `${r.live} here in the last 5 minutes. ${fmt(r.ever)} visitors and ${fmt(r.shared)} shared scores ever.` + (r.full ? ' Counting is paused until midnight UTC: today’s limit is reached.' : '');
   const sel = $('game'), have = [...sel.options].map((o) => o.value);
   for (const id of r.games) if (!have.includes(id)) sel.append(el('option', {value: id}, gameName(id)));
   if (!r.ever) { $('all').replaceChildren(el('p', {id: 'empty'}, 'No counted visits yet. New ones show up within 5 minutes. If you played and are not here, open “About and privacy” in the game: the last line of the second paragraph says whether that browser is counted.')); return; }

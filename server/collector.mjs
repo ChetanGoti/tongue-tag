@@ -15,6 +15,7 @@ export const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS events_name ON events (name, ts)',
   'CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS results (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, game TEXT NOT NULL, mode TEXT NOT NULL, score INTEGER NOT NULL, good INTEGER NOT NULL, combo INTEGER NOT NULL) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS budget (day INTEGER PRIMARY KEY, events INTEGER NOT NULL)',
 ];
 
 const num = (max) => (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : undefined);
@@ -43,14 +44,21 @@ export const EVENTS = {
 const ID = /^[0-9a-f-]{32,36}$/i;
 const MAX_AGE = 24 * 3600e3;
 
+// D1's free plan writes 100,000 rows a day and an event takes 2. Counting stops here for the day, so a
+// flood of fake events can't use up what score sharing needs. Resets at midnight UTC, as D1 does.
+export const EVENTS_A_DAY = 30000;
+const EVENTS_A_MESSAGE = 20;
+
 // Returns {status, stored}. country comes from the host (for example Cloudflare's cf-ipcountry).
 export async function collect(db, body, {now = Date.now(), country = null} = {}) {
   if (!body || body.v !== 1 || !ID.test(body.visitor) || !ID.test(body.session) || !Array.isArray(body.events)) return {status: 400, stored: 0};
+  const utcDay = Math.floor(now / 86400e3), used = (await db.all('SELECT events FROM budget WHERE day = ?', [utcDay]))[0]?.events || 0;
+  if (used >= EVENTS_A_DAY) return {status: 429, stored: 0};
   const env = body.env && typeof body.env === 'object' ? body.env : {};
   const e = (k, max) => text(max)(env[k]) || null;
   const sent = Number.isFinite(body.sent) ? body.sent : now;
   const writes = []; let first = now;
-  for (const ev of body.events.slice(0, 50)) {
+  for (const ev of body.events.slice(0, EVENTS_A_MESSAGE)) {
     const fields = Object.hasOwn(EVENTS, ev?.n) ? EVENTS[ev.n] : null;
     if (!fields) continue;
     const p = {};
@@ -66,7 +74,8 @@ export async function collect(db, body, {now = Date.now(), country = null} = {})
   const stored = writes.length;
   if (stored) {
     writes.push(['INSERT INTO visitors (id, first, last) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET first = MIN(first, excluded.first), last = MAX(last, excluded.last)',
-      [body.visitor, first, now]]);
+      [body.visitor, first, now]],
+      ['INSERT INTO budget (day, events) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET events = events + excluded.events', [utcDay, stored]]);
     await db.batch(writes);
   }
   return {status: 200, stored};
@@ -101,7 +110,7 @@ export async function report(db, {days = 30, tz = 0, game: only = null, now = Da
     ...await one(`SELECT COUNT(*) rounds, COUNT(DISTINCT visitor) players FROM events WHERE name = 'end' AND ts >= ? AND ts < ?${mine}`, [a, b, ...G]),
   });
   const total = await totals(from, end), previous = await totals(before, from);
-  const all = await one('SELECT COUNT(*) ever, COALESCE(SUM(last >= ?), 0) live, (SELECT COUNT(*) FROM results) shared FROM visitors', [now - 5 * 60e3]);
+  const all = await one('SELECT COUNT(*) ever, COALESCE(SUM(last >= ?), 0) live, (SELECT COUNT(*) FROM results) shared, (SELECT events FROM budget WHERE day = ?) today FROM visitors', [now - 5 * 60e3, Math.floor(now / DAY)]);
 
   const daily = Array.from({length: days}, (_, i) => ({day: new Date((today - days + 1 + i) * DAY).toISOString().slice(0, 10), fresh: 0, returning: 0, rounds: {}}));
   const at = (d) => daily[d - (today - days + 1)];
@@ -143,5 +152,5 @@ export async function report(db, {days = 30, tz = 0, game: only = null, now = Da
   const errors = await db.all(`SELECT ${prop('where')} place, ${prop('message')} message, COUNT(*) n, COUNT(DISTINCT visitor) visitors, MAX(ts) latest
       FROM events WHERE name = 'error' AND ts >= ?${who} GROUP BY 1, 2 ORDER BY n DESC LIMIT 10`, [from, ...W(from)]);
   const games = (await db.all("SELECT DISTINCT game FROM events WHERE name = 'pick' AND ts >= ? AND game IS NOT NULL ORDER BY game", [from])).map((r) => r.game);
-  return {days, game: only, games, total, previous, live: all.live, ever: all.ever, shared: all.shared, daily, funnel, camera, day1, week, perGame, breakdown, quality, errors};
+  return {days, game: only, games, total, previous, live: all.live, ever: all.ever, shared: all.shared, full: (all.today || 0) >= EVENTS_A_DAY, daily, funnel, camera, day1, week, perGame, breakdown, quality, errors};
 }

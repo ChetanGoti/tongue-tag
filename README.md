@@ -57,6 +57,8 @@ A visitor is one browser on one device, so one person on a phone and a laptop co
 
 On your own computer the data is in `data/stats.db` (SQLite). For a public Node server set `STATS_KEY=<secret>` and open `/stats?key=<secret>` once; without a key the statistics page only answers on the computer it runs on.
 
+Against floods, each address may send 20 event messages a minute (`server/secure.mjs`), and counting stops at 30,000 events a day, so score sharing always keeps room in the free database.
+
 ## Put it online
 
 It runs on Cloudflare's free plan (Workers, static assets and a D1 database). In `wrangler.jsonc`, first change the address to your own, or remove `routes` and `workers_dev` to get a free workers.dev address. Then:

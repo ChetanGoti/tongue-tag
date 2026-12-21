@@ -12,6 +12,7 @@ import {parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {SCHEMA, collect, report} from './collector.mjs';
+import {PROTECT, PER_MINUTE, dashboard, addressKey} from './secure.mjs';
 import {startRound, saveResult, findResult, resultPage} from './results.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,18 +57,16 @@ export function createServer({db, logs = null, key = null}) {
   });
 
   return http.createServer(async (req, res) => {
-    // Cross-origin isolation lets the face model use threads: about 4 times faster.
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Protections, and the cross-origin isolation that lets the face model use threads (4 times faster).
+    for (const [k, v] of Object.entries(PROTECT)) res.setHeader(k, v);
     const send = (status, data, type = 'application/json') => { res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store'}); res.end(data); };
     try {
       const url = new URL(req.url, 'http://x');
       if (['/api/events', '/api/round', '/api/result'].includes(url.pathname) && req.method === 'POST') {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) return send(403, '{}');
-        const who = req.socket.remoteAddress, n = (hits.get(who) || 0) + 1; hits.set(who, n);
-        if (n > 240) return send(429, '{}');
+        const who = url.pathname + addressKey(req.socket.remoteAddress), n = (hits.get(who) || 0) + 1; hits.set(who, n);
+        if (n > PER_MINUTE[url.pathname]) return send(429, '{}');
         let data; try { data = JSON.parse(await body(req, 64e3)); } catch (e) { return send(e.status || 400, '{}'); }
         if (url.pathname !== '/api/events') {
           const r = await (url.pathname === '/api/round' ? startRound(secret, data) : saveResult(db, secret, data));
@@ -84,7 +83,9 @@ export function createServer({db, logs = null, key = null}) {
             res.writeHead(303, {'Set-Cookie': `stats=${encodeURIComponent(key)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`, Location: '/stats'});
             return res.end();
           }
-          return send(200, readFileSync(path.join(ROOT, 'server/stats.html')), TYPES['.html']);
+          const d = dashboard(readFileSync(path.join(ROOT, 'server/stats.html'), 'utf8'));
+          res.setHeader('Content-Security-Policy', d.policy);
+          return send(200, d.html, TYPES['.html']);
         }
         const q = url.searchParams;
         return send(200, JSON.stringify(await report(db, {days: Number(q.get('days')), tz: Number(q.get('tz')), game: q.get('game')})));

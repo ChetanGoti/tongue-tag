@@ -51,7 +51,7 @@ export class Analytics {
 
   flush(leaving = false) {
     if (!this.queue.length || !this.on || this.waiting) return;
-    const events = this.queue.splice(0, 40);
+    const events = this.queue.splice(0, 20);
     const body = JSON.stringify({v: 1, visitor: this.visitor(), session: this.session, sent: Date.now(), env: this.env, events});
     if (leaving) { navigator.sendBeacon(ENDPOINT, new Blob([body], {type: 'application/json'})); return; }
     fetch(ENDPOINT, {method: 'POST', headers: {'content-type': 'application/json'}, body}).then((r) => {

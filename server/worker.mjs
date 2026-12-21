@@ -2,13 +2,14 @@
 // Files in web/ are served without starting this code. See wrangler.jsonc and the README.
 import page from './stats.html';
 import {collect, report} from './collector.mjs';
+import {PROTECT, HTTPS_ONLY, dashboard, addressKey} from './secure.mjs';
 import {startRound, saveResult, findResult, resultPage} from './results.mjs';
 
 const wrap = (d1) => ({
   all: async (sql, p = []) => (await d1.prepare(sql).bind(...p).all()).results,
   batch: (writes) => d1.batch(writes.map(([sql, p]) => d1.prepare(sql).bind(...p))),
 });
-const send = (status, body, type = 'application/json', more = {}) => new Response(body, {status, headers: {'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...more}});
+const send = (status, body, type = 'application/json', more = {}) => new Response(body, {status, headers: {...PROTECT, 'Strict-Transport-Security': HTTPS_ONLY, 'Content-Type': type, 'Cache-Control': 'no-store', ...more}});
 
 async function same(a, b) {
   const hash = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -25,13 +26,13 @@ async function allowed(req, url, key) {
 
 export default {
   async fetch(req, env, ctx) {
-    const url = new URL(req.url);
+    const url = new URL(req.url), from = addressKey(req.headers.get('cf-connecting-ip') || '');
+    const within = async (limit) => (await limit.limit({key: from})).success;
     const post = req.method === 'POST' && ['/api/events', '/api/round', '/api/result'].includes(url.pathname);
     if (post) {
       const origin = req.headers.get('origin');
       if (origin && origin !== url.origin) return send(403, '{}');
-      const {success} = await env.LIMIT.limit({key: req.headers.get('cf-connecting-ip') || 'unknown'});
-      if (!success) return send(429, '{}');
+      if (!(await within({'/api/events': env.EVENTS_LIMIT, '/api/round': env.ROUND_LIMIT, '/api/result': env.RESULT_LIMIT}[url.pathname]))) return send(429, '{}');
       if (Number(req.headers.get('content-length')) > 64e3) return send(413, '{}');
       const text = await req.text();
       if (text.length > 64e3) return send(413, '{}');
@@ -45,11 +46,12 @@ export default {
       const r = await collect(wrap(env.DB), data, {country});
       return send(r.status, JSON.stringify({stored: r.stored}));
     }
+    if (!(await within(env.PAGE_LIMIT))) return send(429, 'Too many requests. Try again in a minute.', 'text/plain; charset=utf-8');
     if (url.pathname === '/stats' || url.pathname === '/api/stats') {
       if (!(await allowed(req, url, env.STATS_KEY))) return send(403, 'This page needs its key: open /stats?key=…', 'text/plain; charset=utf-8');
       if (url.pathname === '/stats') {
-        if (!url.searchParams.has('key')) return send(200, page, 'text/html; charset=utf-8');
-        return send(303, null, 'text/plain', {location: '/stats', 'set-cookie': `stats=${encodeURIComponent(env.STATS_KEY)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=31536000`});
+        if (!url.searchParams.has('key')) { const d = dashboard(page); return send(200, d.html, 'text/html; charset=utf-8', {'Content-Security-Policy': d.policy}); }
+        return send(303, null, 'text/plain', {Location: '/stats', 'Set-Cookie': `stats=${encodeURIComponent(env.STATS_KEY)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=31536000`});
       }
       // The free plan limits how many rows are read a day, so an answer is reused for 5 minutes.
       const q = url.searchParams, ask = {days: Number(q.get('days')) || 30, tz: Number(q.get('tz')) || 0, game: q.get('game') || ''};
