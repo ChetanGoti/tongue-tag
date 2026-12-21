@@ -2,6 +2,8 @@
 
 Games you play by sticking your tongue out. Your webcam reads your tongue, right in the browser, and nothing from the camera is ever uploaded.
 
+**Play it: https://tonguetag.chetangoti.com**
+
 ![The first screen: pick Frog Pond or Meltdown by pointing your tongue at it](docs/screenshot.webp)
 
 | Game | How to play |

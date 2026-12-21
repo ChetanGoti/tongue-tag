@@ -9,6 +9,6 @@
   "routes": [{"pattern": "tonguetag.chetangoti.com", "custom_domain": true}],
   "workers_dev": false,
   // "wrangler d1 create" prints the id that goes here
-  "d1_databases": [{"binding": "DB", "database_name": "tongue-tag", "database_id": "00000000-0000-0000-0000-000000000000"}],
+  "d1_databases": [{"binding": "DB", "database_name": "tongue-tag", "database_id": "006f99f8-d35b-435e-8dc6-b1f0d99148d6"}],
   "ratelimits": [{"name": "LIMIT", "namespace_id": "1001", "simple": {"limit": 60, "period": 60}}]
 }
