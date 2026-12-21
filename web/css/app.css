@@ -96,7 +96,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #panel-body .big { font: 800 clamp(84px, 17vmin, 130px)/0.95 var(--font), system-ui; color: var(--accent); }
 [data-game="meltdown"] #panel-body .big { color: var(--accent); }
 #panel-body a { color: inherit; }
-#panel-buttons { display: grid; gap: 10px; }
+#panel-buttons { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+#panel-buttons button { grid-column: 1 / -1; }
+#panel-buttons button.half { grid-column: auto; padding-inline: 10px; }
+#panel-buttons button.half.alone { grid-column: 1 / -1; }
+#panel-body .card { width: 100%; height: auto; border-radius: 16px; display: block; }
+#panel-body .how { justify-self: start; font-weight: 800; font-size: 16px; line-height: 1.2; border-radius: 99px; padding: 6px 14px 4px; background: color-mix(in srgb, var(--panel-ink) 16%, transparent); }
+#panel-body .how.tongue { background: #ee8494; color: #3b1420; }
 #panel-buttons:empty { display: none; }
 #panel-buttons button { border-radius: 99px; padding: 13px 22px 11px; font-weight: 800; font-size: 19px; line-height: 1.2; border: 3px solid color-mix(in srgb, var(--panel-ink) 32%, transparent); position: relative; overflow: hidden; }
 #panel-buttons button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -166,7 +172,10 @@ body:not([data-screen="home"]) #corner { display: none; }
   #panel-body { gap: 6px; font-size: 16px; line-height: 1.3; }
   #panel-body .big { font-size: 64px; }
   #panel-body .lead { font-size: 18px; }
-  #panel-buttons { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  #panel-buttons { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+  #panel-buttons button, #panel-buttons button.half.alone { grid-column: auto; }
+  #panel-body .card { width: auto; height: 40vh; }
+  #panel-buttons button.half { padding-inline: 6px; }
   #panel-buttons button { padding: 10px 14px 8px; font-size: 17px; }
   #panel-foot { font-size: 14px; }
   #count b { font-size: 100px; }

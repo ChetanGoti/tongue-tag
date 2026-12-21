@@ -1,5 +1,5 @@
 // The shell around the games: picking one, choosing how to play, warm-up, playing, results.
-// Screens: welcome (first visit only), home, setup, warm, count, play, paused, results (on <body data-screen>).
+// Screens: welcome (first visit only), home, setup, warm, count, play, paused, results, share (on <body data-screen>).
 import {GAMES, gameById} from './games/index.js';
 import {ROUND_SECONDS, HEARTS, multiplier} from './games/round.js';
 import {loadArt} from './art.js';
@@ -8,6 +8,7 @@ import {Input} from './input.js';
 import {Sound} from './sound.js';
 import {Analytics} from './analytics.js';
 import {Warmup} from './warmup.js';
+import {drawCard, MODE_TEXT} from './card.js';
 
 const $ = (id) => document.getElementById(id);
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -25,7 +26,8 @@ const app = {
   choice: null, hold: 0, holdLane: null, returnTo: null,
 };
 if (LOCAL) window.tongueTag = {app, input, stats};
-input.active = () => ['play', 'count'].includes(app.screen);
+// In a tongue round, keys and touch are switched off, so the seal can say "tongue only".
+input.active = () => ['play', 'count'].includes(app.screen) && input.method !== 'camera';
 
 // ---- screens ------------------------------------------------------------------------------
 
@@ -39,7 +41,7 @@ function show(screen) {
   $('count').hidden = screen !== 'count';
   $('say').hidden = true;
   $('me').hidden = !(app.face && !app.face.stopped && input.method === 'camera' && ['warm', 'count', 'play', 'paused', 'results'].includes(screen));
-  if (!['welcome', 'setup', 'paused', 'results'].includes(screen)) $('panel').hidden = true;
+  if (!['welcome', 'setup', 'paused', 'results', 'share'].includes(screen)) $('panel').hidden = true;
 }
 
 function theme(game) {
@@ -60,10 +62,12 @@ function panel({title, body = [], buttons = [], foot = '', bar = null}) {
   }));
   $('panel-buttons').replaceChildren(...buttons.map((b) => {
     const el = document.createElement('button');
-    el.textContent = b.text; if (b.main) el.className = 'main';
+    el.textContent = b.text; el.className = b.main ? 'main' : b.half ? 'half' : '';
     el.onclick = () => { sound.unlock(); b.go(); };
     return el;
   }));
+  const halves = $('panel-buttons').querySelectorAll('.half');
+  if (halves.length % 2) halves[halves.length - 1].classList.add('alone');
   $('panel-foot').textContent = foot;
   $('panel-bar').hidden = bar === null;
   $('panel').hidden = false;
@@ -276,6 +280,8 @@ function startRound() {
   app.rules = app.module.createRules(); app.view.puddles &&= [];
   app.count = 3.2; app.shown = null; app.lost = 0; app.rounds++;
   app.hands = input.method !== 'camera';
+  input.by.clear(); app.seal = null;
+  app.ticket = api('round', {game: app.game.id}).then((r) => r.ticket).catch(() => null);   // starts the server's clock
   $('hearts').dataset.n = '';
   show('count');
   $('count').replaceChildren(document.createElement('b'), document.createElement('span'));
@@ -330,7 +336,7 @@ function endRound(reason) {
                       good: s.good, missed: s.missed, hurt: s.hurt, ...(input.method === 'camera' ? {fps: Math.round(app.face.fps)} : {})});
   stats.flush();
   app.wait = 0.9;           // let the last moment play out before the panel covers it
-  app.result = {title: game.over[reason], score: s.score, line: isBest && old ? `New best. The old one was ${old}.` : isBest ? 'Your first score to beat.' : old ? `Your best is ${old}.` : 'Nothing yet. Have another go.',
+  app.result = {game, mode: input.mode, score: s.score, good: s.good, combo: s.bestCombo, seconds: Math.round(ROUND_SECONDS - s.time), title: game.over[reason], score: s.score, line: isBest && old ? `New best. The old one was ${old}.` : isBest ? 'Your first score to beat.' : old ? `Your best is ${old}.` : 'Nothing yet. Have another go.',
                 detail: `${game.good}: ${s.good}. Longest streak: ${s.bestCombo}.`};
   show('results');
 }
@@ -338,10 +344,54 @@ function endRound(reason) {
 function showResult() {
   const {title, score, line, detail} = app.result, i = GAMES.indexOf(app.game), other = GAMES[(i + 1) % GAMES.length];
   const big = document.createElement('p'); big.className = 'big'; big.textContent = score;
-  panel({title, body: [big, line, detail],
-         buttons: [{text: 'Play again', main: true, go: startRound},
-                   {text: `Play ${other.title}`, go: () => pick(other)}, {text: 'All games', go: goHome}],
+  const how = document.createElement('p'); how.className = 'how ' + app.result.mode; how.textContent = MODE_TEXT[app.result.mode];
+  panel({title, body: [big, how, line, detail],
+         buttons: [{text: 'Play again', main: true, go: startRound}, {text: 'Share my score', go: share},
+                   {text: `Play ${other.title}`, half: true, go: () => pick(other)}, {text: 'All games', half: true, go: goHome}],
          foot: input.method === 'camera' ? 'Or hold your tongue straight out to play again.' : ''});
+}
+
+// ---- sharing ------------------------------------------------------------------------------
+
+async function api(name, body) {
+  const res = await fetch('./api/' + name, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+async function share() {
+  const {result} = app, back = {text: 'Back', half: true, go: () => { app.wait = 0; show('results'); showResult(); }};
+  show('share');
+  panel({title: 'Making your picture', body: ['One moment.'], buttons: [back]});
+  // the server checks the round and gives it a page; without a server there is a picture but no seal
+  app.seal ||= app.ticket.then((ticket) => api('result', {ticket, score: result.score, good: result.good, combo: result.combo, seconds: result.seconds, mode: result.mode}))
+    .then((r) => location.origin + '/r/' + r.id).catch(() => { app.seal = null; return null; });
+  const link = await app.seal;
+  const canvas = await drawCard({game: result.game.id, mode: result.mode, score: result.score, combo: result.combo, link}).catch(() => null);
+  const blob = canvas && await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+  if (app.screen !== 'share' || app.result !== result) return;
+
+  const url = link || location.origin, points = `${result.score} ${result.score === 1 ? 'point' : 'points'}`;
+  const text = result.mode === 'tongue' ? `I got ${points} in ${result.game.title} using nothing but my tongue 👅 Can you beat me?`
+    : `I got ${points} in ${result.game.title}. Can your tongue beat that? 👅`;
+  const file = blob && new File([blob], 'tongue-tag.png', {type: 'image/png'});
+  const did = (how) => stats.track('share', {game: result.game.id, method: input.method, how});
+  const say = (words) => { $('panel-foot').textContent = words; };
+  const send = async () => {
+    try { await navigator.share({files: [file], text: `${text} ${url}`}); did('device'); }
+    catch (e) { if (e.name !== 'AbortError') say('Sharing did not work here. Copy the link or save the picture instead.'); }
+  };
+  const post = () => { open(`https://x.com/intent/post?${new URLSearchParams({text, url})}`, '_blank', 'noopener'); did('post'); };
+  const copy = async () => { try { await navigator.clipboard.writeText(`${text} ${url}`); say('Copied. Paste it anywhere.'); did('copy'); } catch { say(url); } };
+  const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tongue-tag.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); did('save'); };
+  const native = file && navigator.canShare?.({files: [file]}) && TOUCH;
+  if (canvas) { canvas.className = 'card'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${points} in ${result.game.title}. ${MODE_TEXT[result.mode]}.`); }
+  panel({
+    title: 'Share your score', body: canvas ? [canvas] : [text],
+    buttons: [...(native ? [{text: 'Send to friends', main: true, go: send}, {text: 'Post on X', half: true, go: post}] : [{text: 'Post on X', main: true, go: post}]),
+              {text: 'Copy link', half: true, go: copy}, ...(blob ? [{text: 'Save picture', half: true, go: save}] : []), back],
+    foot: link ? 'The seal is on a public page with this score. It has no name and no picture of you.' : 'The server could not check this round, so there is no seal this time.',
+  });
 }
 
 function pause() {
@@ -354,7 +404,7 @@ function pause() {
 $('pause').onclick = pause;
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || app.screen === 'welcome') return;
-  if (app.screen === 'play') pause(); else if (app.screen === 'paused') show('play'); else if (app.screen === 'setup' || !$('panel').hidden) goHome();
+  if (app.screen === 'play') pause(); else if (app.screen === 'paused') show('play'); else if (app.screen === 'share') { app.wait = 0; show('results'); showResult(); } else if (app.screen === 'setup' || !$('panel').hidden) goHome();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -378,7 +428,7 @@ $('about').onclick = function about() {
     title: 'About and privacy',
     body: ['The camera picture is read on this device. It is never sent or saved. The face model comes from Hugging Face, which sees that download like any other website would.',
            stats.blocked ? 'Your browser asks not to be tracked, so visits are not counted.'
-             : `To see how many people play, the page counts visits, rounds and scores under a random number, with your type of device and browser. No name, no pictures. Counting is ${stats.on ? 'on' : 'off'}.`,
+             : `To see how many people play, the page counts visits, rounds and scores under a random number, with your type of device and browser. No name, no pictures. A score you share gets its own public page. Counting is ${stats.on ? 'on' : 'off'}.`,
            credits],
     buttons: [...(stats.blocked ? [] : [{text: stats.on ? 'Stop counting me' : 'Count me again', go: () => { stats.on = !stats.on; about(); }}]), {text: 'Done', main: true, go: goHome}],
   });

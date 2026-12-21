@@ -6,12 +6,13 @@
 // dashboard answers only on this computer. --logs saves the page's tongue numbers (development).
 import http from 'node:http';
 import {createReadStream, mkdirSync, writeFileSync, statSync, readFileSync} from 'node:fs';
-import {timingSafeEqual, createHash} from 'node:crypto';
+import {timingSafeEqual, createHash, randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {SCHEMA, collect, report} from './collector.mjs';
+import {startRound, saveResult, findResult, resultPage} from './results.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -37,6 +38,7 @@ const digest = (s) => createHash('sha256').update(String(s)).digest();
 const same = (a, b) => timingSafeEqual(digest(a), digest(b));
 
 export function createServer({db, logs = null, key = null}) {
+  const secret = key || randomBytes(16).toString('hex');      // signs round tickets
   const hits = new Map();          // events per address and minute, in memory only
   setInterval(() => hits.clear(), 60e3).unref();
 
@@ -61,12 +63,16 @@ export function createServer({db, logs = null, key = null}) {
     const send = (status, data, type = 'application/json') => { res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store'}); res.end(data); };
     try {
       const url = new URL(req.url, 'http://x');
-      if (url.pathname === '/api/events' && req.method === 'POST') {
+      if (['/api/events', '/api/round', '/api/result'].includes(url.pathname) && req.method === 'POST') {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) return send(403, '{}');
         const who = req.socket.remoteAddress, n = (hits.get(who) || 0) + 1; hits.set(who, n);
         if (n > 240) return send(429, '{}');
         let data; try { data = JSON.parse(await body(req, 64e3)); } catch (e) { return send(e.status || 400, '{}'); }
+        if (url.pathname !== '/api/events') {
+          const r = await (url.pathname === '/api/round' ? startRound(secret, data) : saveResult(db, secret, data));
+          return send(r.status, JSON.stringify(r.body));
+        }
         const country = /^[A-Z]{2}$/.test(req.headers['cf-ipcountry'] || '') ? req.headers['cf-ipcountry'] : null;
         const r = await collect(db, data, {country});
         return send(r.status, JSON.stringify({stored: r.stored}));
@@ -82,6 +88,11 @@ export function createServer({db, logs = null, key = null}) {
         }
         const q = url.searchParams;
         return send(200, JSON.stringify(await report(db, {days: Number(q.get('days')), tz: Number(q.get('tz')), game: q.get('game')})));
+      }
+      if (url.pathname.startsWith('/r/') && req.method === 'GET') {
+        const r = await findResult(db, url.pathname.slice(3));
+        const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+        return send(r ? 200 : 404, resultPage(r, `${proto}://${req.headers.host}`), TYPES['.html']);
       }
       const log = /^\/log\/([A-Za-z0-9_-][A-Za-z0-9_.-]{0,79})$/.exec(url.pathname);
       if (log && req.method === 'POST') {

@@ -13,11 +13,18 @@ Games you play by sticking your tongue out. Your webcam reads your tongue, right
 
 Rounds last 45 seconds with 3 hearts. Every 5 catches in a row raise the multiplier, up to x5. It also plays with the arrow keys or a finger, for people without a camera. Google's open GNM face model does the reading.
 
+## Sharing a score
+
+After a round, players can share a picture of their score with a seal that says how it was played: by tongue only, with the arrow keys, with a finger, or by hand. In a tongue round, keys and touch are switched off.
+
+The server gives out the seal (`server/results.mjs`). It signs a ticket when the round starts, then checks that enough time really passed and that the score is possible, and gives the result its own page at `/r/<id>`. That stops edited links and pictures. It can't stop someone who rewrites the game in their own browser.
+
 ## Privacy
 
 - All face detection runs in the player's browser. No picture, video or face data leaves the device, and nothing is recorded.
 - The face model (33 MB) is downloaded once from Hugging Face, checked, and kept in the browser.
 - The page counts anonymous visits, rounds and scores. First-time visitors see a notice first, can say no, and nothing is sent before they answer. See [Statistics](#statistics).
+- A score gets a public page only when the player shares it. The page has no name and no picture of the player.
 
 ## Run it
 

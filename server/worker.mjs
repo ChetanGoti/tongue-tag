@@ -2,6 +2,7 @@
 // Files in web/ are served without starting this code. See wrangler.jsonc and the README.
 import page from './stats.html';
 import {collect, report} from './collector.mjs';
+import {startRound, saveResult, findResult, resultPage} from './results.mjs';
 
 const wrap = (d1) => ({
   all: async (sql, p = []) => (await d1.prepare(sql).bind(...p).all()).results,
@@ -25,7 +26,8 @@ async function allowed(req, url, key) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname === '/api/events' && req.method === 'POST') {
+    const post = req.method === 'POST' && ['/api/events', '/api/round', '/api/result'].includes(url.pathname);
+    if (post) {
       const origin = req.headers.get('origin');
       if (origin && origin !== url.origin) return send(403, '{}');
       const {success} = await env.LIMIT.limit({key: req.headers.get('cf-connecting-ip') || 'unknown'});
@@ -34,6 +36,11 @@ export default {
       const text = await req.text();
       if (text.length > 64e3) return send(413, '{}');
       let data; try { data = JSON.parse(text); } catch { return send(400, '{}'); }
+      if (url.pathname !== '/api/events') {
+        if (!env.STATS_KEY) return send(503, '{}');
+        const r = await (url.pathname === '/api/round' ? startRound(env.STATS_KEY, data) : saveResult(wrap(env.DB), env.STATS_KEY, data));
+        return send(r.status, JSON.stringify(r.body));
+      }
       const country = /^[A-Z]{2}$/.test(req.cf?.country || '') ? req.cf.country : null;
       const r = await collect(wrap(env.DB), data, {country});
       return send(r.status, JSON.stringify({stored: r.stored}));
@@ -51,6 +58,10 @@ export default {
       const body = JSON.stringify(await report(wrap(env.DB), ask));
       ctx.waitUntil(caches.default.put(cacheKey, new Response(body, {headers: {'cache-control': 'max-age=300'}})));
       return send(200, body);
+    }
+    if (url.pathname.startsWith('/r/') && ['GET', 'HEAD'].includes(req.method)) {
+      const r = await findResult(wrap(env.DB), url.pathname.slice(3));
+      return send(r ? 200 : 404, resultPage(r, url.origin), 'text/html; charset=utf-8');
     }
     return send(404, 'Not found', 'text/plain');
   },

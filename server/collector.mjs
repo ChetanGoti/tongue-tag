@@ -14,6 +14,7 @@ export const SCHEMA = [
     device TEXT, os TEXT, browser TEXT, country TEXT, lang TEXT, ref TEXT, source TEXT, campaign TEXT)`,
   'CREATE INDEX IF NOT EXISTS events_name ON events (name, ts)',
   'CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS results (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, game TEXT NOT NULL, mode TEXT NOT NULL, score INTEGER NOT NULL, good INTEGER NOT NULL, combo INTEGER NOT NULL) WITHOUT ROWID',
 ];
 
 const num = (max) => (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : undefined);
@@ -34,6 +35,7 @@ export const EVENTS = {
   warmup: {ok: flag, method: oneOf('patch', 'features'), in: percent, straight: percent, left: percent, right: percent},
   start: {game, method, round: num(10000)},
   end: {game, method, score: num(100000), reason: oneOf('time', 'hearts'), seconds: num(600), combo: num(10000), good: num(10000), missed: num(10000), hurt: num(10), fps: num(240)},
+  share: {game, method, how: oneOf('device', 'post', 'copy', 'save')},
   leave: {seconds: num(86400)},
   error: {where: text(24), message: text(120)},
 };
@@ -124,8 +126,9 @@ export async function report(db, {days = 30, tz = 0, game: only = null, now = Da
   const day1 = await cameBack(1, 1), week = await cameBack(1, 7);
 
   const scores = new Map((await middle(`${prop('score')} x FROM events WHERE name = 'end' AND ts >= ?${mine}`, [from, ...G], 'game')).map((r) => [r.g, r.x]));
+  const shared = new Map((await db.all(`SELECT game, COUNT(DISTINCT session) n FROM events WHERE name = 'share' AND ts >= ?${mine} GROUP BY game`, [from, ...G])).map((r) => [r.game, r.n]));
   const perGame = (await db.all(`SELECT game id, COUNT(*) rounds, COUNT(DISTINCT visitor) players, MAX(${prop('score')}) top, AVG(${prop('reason')} = 'time') survived, AVG(method = 'camera') tongue
-      FROM events WHERE name = 'end' AND ts >= ?${mine} GROUP BY game ORDER BY rounds DESC`, [from, ...G])).map((r) => ({...r, score: scores.get(r.id) ?? null}));
+      FROM events WHERE name = 'end' AND ts >= ?${mine} GROUP BY game ORDER BY rounds DESC`, [from, ...G])).map((r) => ({...r, score: scores.get(r.id) ?? null, shared: shared.get(r.id) || 0}));
 
   const group = (col) => db.all(`SELECT COALESCE(${col}, '') name, COUNT(DISTINCT visitor) n FROM events WHERE name = 'open' AND ts >= ?${who} GROUP BY 1 ORDER BY n DESC, 1 LIMIT 8`, [from, ...W(from)]);
   const breakdown = {device: await group('device'), os: await group('os'), browser: await group('browser'), country: await group('country'), lang: await group('lang'), from: await group("COALESCE(NULLIF(source, ''), ref)")};
