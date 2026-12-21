@@ -6,10 +6,12 @@ import {loadArt} from './art.js';
 import {fitCanvas, tongue, bezier} from './draw.js';
 import {Input} from './input.js';
 import {Sound} from './sound.js';
-import {Analytics} from './analytics.js';
 import {Warmup} from './warmup.js';
 import {drawCard, MODE_TEXT} from './card.js';
 import {remember, remembered, recall, forget} from './memory.js';
+
+// Some ad blockers refuse this file. That is the player's choice: the game runs, nothing is counted.
+const {Analytics} = await import('./analytics.js').catch(() => ({Analytics: class { blocked = true; on = false; waiting = false; track() {} flush() {} }}));
 
 const $ = (id) => document.getElementById(id);
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -440,7 +442,7 @@ $('about').onclick = function about() {
   panel({
     title: 'About and privacy',
     body: ['The camera picture is read on this device and never sent. The warm-up keeps small samples of your mouth in this browser, so you don’t have to repeat it. The face model comes from Hugging Face, which sees that download like any other website would.',
-           stats.blocked ? 'Your browser asks not to be tracked, so visits are not counted.'
+           stats.blocked ? 'Your browser or an ad blocker asks not to be tracked, so your visits are not counted.'
              : `To see how many people play, the page counts visits, rounds and scores under a random number, with your type of device and browser. No name, no pictures. A score you share gets its own public page. Counting is ${stats.on ? 'on' : 'off'}.`,
            credits],
     buttons: [...(stats.blocked ? [] : [{text: stats.on ? 'Stop counting me' : 'Count me again', go: () => { stats.on = !stats.on; about(); }}]), ...(remembered() ? [{text: 'Delete my saved tongue', go: () => { forget(); input.forget(); about(); }}] : []), {text: 'Done', main: true, go: goHome}],

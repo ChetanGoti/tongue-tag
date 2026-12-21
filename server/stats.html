@@ -39,6 +39,7 @@ summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
     <label>Period <select id="days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select></label>
     <label>Game <select id="game"><option value="">All games</option></select></label>
   </div>
+  <p class="soft">Real numbers are higher: people who said no, and browsers or ad blockers that refuse counting, are not in here.</p>
   <p id="problem" role="alert"></p>
   <div id="all"></div>
 </main>
@@ -111,10 +112,10 @@ let langs, regions; try { langs = new Intl.DisplayNames('en', {type: 'language'}
 const named = (dn, v) => { try { return dn?.of(v) || v; } catch { return v; } };
 
 function render(r) {
-  $('live').textContent = `${r.live} here in the last 5 minutes. ${fmt(r.ever)} visitors ever.`;
+  $('live').textContent = `${r.live} here in the last 5 minutes. ${fmt(r.ever)} visitors and ${fmt(r.shared)} shared scores ever.`;
   const sel = $('game'), have = [...sel.options].map((o) => o.value);
   for (const id of r.games) if (!have.includes(id)) sel.append(el('option', {value: id}, gameName(id)));
-  if (!r.ever) { $('all').replaceChildren(el('p', {id: 'empty'}, 'No visits yet. Open the game in another tab and play a round: it shows up here within a few seconds.')); return; }
+  if (!r.ever) { $('all').replaceChildren(el('p', {id: 'empty'}, 'No counted visits yet. New ones show up within 5 minutes. If you played and are not here, open “About and privacy” in the game: the last line of the second paragraph says whether that browser is counted.')); return; }
   const t = r.total, p = r.previous, b = r.breakdown, q = r.quality;
   const ids = [...new Set(r.daily.flatMap((d) => Object.keys(d.rounds)))].sort();
   const list = (title, rows, note) => box(title, note, rows.length ? bars(rows, (x) => [[fmt(x[1]), 'visitors'], [pct(x[1], t.visitors), 'of all']]) : el('p', {className: 'soft'}, 'Nothing yet.'));

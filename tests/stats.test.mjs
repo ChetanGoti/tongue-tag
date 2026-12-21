@@ -39,6 +39,7 @@ test('the report counts visitors, new and returning, funnel, games and return vi
   const f = await report(db, {days: 7, now: NOW, game: 'meltdown'});
   assert.deepEqual([f.total.visitors, f.total.rounds], [1, 1]);
   assert.equal((await report(db, {days: 1, now: NOW})).previous.visitors, 2);
+  assert.deepEqual([r.ever, r.shared], [3, 0]);
 });
 
 test('days follow the reader\'s time zone', async () => {

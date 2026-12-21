@@ -101,7 +101,7 @@ export async function report(db, {days = 30, tz = 0, game: only = null, now = Da
     ...await one(`SELECT COUNT(*) rounds, COUNT(DISTINCT visitor) players FROM events WHERE name = 'end' AND ts >= ? AND ts < ?${mine}`, [a, b, ...G]),
   });
   const total = await totals(from, end), previous = await totals(before, from);
-  const all = await one('SELECT COUNT(*) ever, COALESCE(SUM(last >= ?), 0) live FROM visitors', [now - 5 * 60e3]);
+  const all = await one('SELECT COUNT(*) ever, COALESCE(SUM(last >= ?), 0) live, (SELECT COUNT(*) FROM results) shared FROM visitors', [now - 5 * 60e3]);
 
   const daily = Array.from({length: days}, (_, i) => ({day: new Date((today - days + 1 + i) * DAY).toISOString().slice(0, 10), fresh: 0, returning: 0, rounds: {}}));
   const at = (d) => daily[d - (today - days + 1)];
@@ -143,5 +143,5 @@ export async function report(db, {days = 30, tz = 0, game: only = null, now = Da
   const errors = await db.all(`SELECT ${prop('where')} place, ${prop('message')} message, COUNT(*) n, COUNT(DISTINCT visitor) visitors, MAX(ts) latest
       FROM events WHERE name = 'error' AND ts >= ?${who} GROUP BY 1, 2 ORDER BY n DESC LIMIT 10`, [from, ...W(from)]);
   const games = (await db.all("SELECT DISTINCT game FROM events WHERE name = 'pick' AND ts >= ? AND game IS NOT NULL ORDER BY game", [from])).map((r) => r.game);
-  return {days, game: only, games, total, previous, live: all.live, ever: all.ever, daily, funnel, camera, day1, week, perGame, breakdown, quality, errors};
+  return {days, game: only, games, total, previous, live: all.live, ever: all.ever, shared: all.shared, daily, funnel, camera, day1, week, perGame, breakdown, quality, errors};
 }
