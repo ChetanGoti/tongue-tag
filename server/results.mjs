@@ -63,8 +63,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // The public page of one result. The picture is drawn in the browser by js/result.js.
 export function resultPage(r, origin) {
   const o = esc(origin);
-  const page = (title, text, inner, data = '') => `<!DOCTYPE html>
-<html lang="en">
+  const page = (title, text, inner, data = '', theme = '') => `<!DOCTYPE html>
+<html lang="en"${theme}>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
@@ -72,6 +72,7 @@ export function resultPage(r, origin) {
 <meta property="og:title" content="${title}"><meta property="og:description" content="${text}">
 <meta property="og:image" content="${o}/art/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/result.css">
 </head>
 <body class="result">
@@ -93,5 +94,6 @@ export function resultPage(r, origin) {
   <a class="play" href="/?game=${esc(g.id)}&amp;utm_source=share">Beat this score</a>
   <a class="more" href="/?utm_source=share">See all games</a>
   <script type="module" src="/js/result.js"></script>`,
-  ` data-result="${esc(JSON.stringify({id: r.id, game: r.game, mode: r.mode, score: r.score, combo: r.combo}))}"`);
+  ` data-result="${esc(JSON.stringify({id: r.id, game: r.game, mode: r.mode, score: r.score, combo: r.combo}))}"`,
+  ` style="${esc(`--ink:${g.theme.ink};--accent:${g.theme.accent};--accent-ink:${g.theme.accentInk};--page:${g.theme.page};background:${g.theme.page}`)}"`);
 }

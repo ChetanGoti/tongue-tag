@@ -522,3 +522,17 @@ function welcome() {
   });
 }
 if (localStorage.getItem('tt-notice')) enter(); else welcome();
+
+// ---- the first moment ---------------------------------------------------------------------
+
+// Everything shows at once: the loading screen stays until fonts and pictures are there (or 6 seconds).
+const pause6 = new Promise((r) => setTimeout(r, 6000));
+Promise.race([pause6, Promise.allSettled([
+  ...GAMES.map((x) => document.fonts.load(`400 40px ${x.theme.font}`)), document.fonts.load('800 40px "Baloo 2"'),
+  ...[...$('doors').querySelectorAll('img')].map((i) => i.decode()), wanted && app.ready,
+])]).then(() => {
+  $('loader').classList.add('done');
+  setTimeout(() => $('loader').remove(), 350);
+  // fetch the games themselves while the player is still choosing
+  if (!navigator.connection?.saveData) setTimeout(() => { for (const x of GAMES) { x.load().catch(() => {}); loadArt(x.id).catch(() => {}); } }, 600);
+});

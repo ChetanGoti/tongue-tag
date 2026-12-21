@@ -3,7 +3,12 @@ html, body.result { height: auto; min-height: 100%; overflow: auto; }
 .result main { max-width: 860px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 24px max(20px, env(safe-area-inset-left)) 32px; display: grid; align-content: center; justify-items: start; gap: 18px; }
 .result h1 { font: 800 clamp(26px, 4.6vw, 42px)/1.12 "Baloo 2", system-ui; max-width: 24ch; }
 .result p { font-size: 18px; max-width: 60ch; }
-#card { width: 100%; aspect-ratio: 1200 / 630; }
+#card { width: 100%; aspect-ratio: 1200 / 630; border-radius: 26px; }
+#card:not(.ready) { background: color-mix(in srgb, var(--ink) 14%, transparent); animation: wait 1.1s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: 0.45; } }
+#card.ready canvas { animation: show 0.25s; }
+@keyframes show { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #card, #card canvas { animation: none !important; } }
 #card canvas { display: block; width: 100%; height: auto; border-radius: 26px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 30%, transparent); }
 .result a { color: inherit; font-weight: 800; }
 .result .play { background: var(--accent); color: var(--accent-ink); text-decoration: none; border-radius: 99px; padding: 14px 30px 11px; font-size: 20px; }

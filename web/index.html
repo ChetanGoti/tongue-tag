@@ -11,10 +11,43 @@
 <meta property="og:image" content="https://tonguetag.chetangoti.com/art/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 8h26v5H3z' fill='%23531f2e'/><path d='M8 11h16v11a8 8 0 0 1-16 0z' fill='%23ee8494'/><path d='M16 11v10' stroke='%23b94b68' stroke-width='2'/></svg>">
+<style>
+  /* The loading screen: inside the page, so it shows before anything else has arrived. */
+  body { margin: 0; }
+  #loader { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; background: linear-gradient(90deg, #16384c 50%, #f4eddb 50%); transition: opacity 0.3s; }
+  #loader svg { width: 132px; height: 132px; display: block; }
+  #loader .lick { transform-origin: 60px 52px; animation: lick 1.1s ease-in-out infinite; }
+  #loader p { position: absolute; left: 50%; top: calc(50% + 86px); transform: translateX(-50%); margin: 0; width: max-content; max-width: 80vw; padding: 8px 18px; border-radius: 99px; background: #531f2e; color: #fff1ea; font: 600 15px system-ui, sans-serif; text-align: center; opacity: 0; animation: late 0.3s 9s forwards; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  @keyframes lick { 0%, 12% { transform: scaleY(0.12); } 45%, 65% { transform: scaleY(1); } 100% { transform: scaleY(0.12); } }
+  @keyframes late { to { opacity: 1; } }
+  @media (max-aspect-ratio: 4/5) { #loader { background: linear-gradient(#16384c 50%, #f4eddb 50%); } }
+  @media (prefers-reduced-motion: reduce) { #loader .lick { animation: none; } }
+</style>
 <link rel="preload" href="./fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/chelsea-market.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./art/cards/frog.webp" as="image"><link rel="preload" href="./art/cards/meltdown.webp" as="image">
+<link rel="modulepreload" href="./js/app.js">
+<link rel="modulepreload" href="./js/art.js">
+<link rel="modulepreload" href="./js/draw.js">
+<link rel="modulepreload" href="./js/input.js">
+<link rel="modulepreload" href="./js/sound.js">
+<link rel="modulepreload" href="./js/analytics.js">
+<link rel="modulepreload" href="./js/warmup.js">
+<link rel="modulepreload" href="./js/features.js">
+<link rel="modulepreload" href="./js/card.js">
+<link rel="modulepreload" href="./js/games/index.js">
+<link rel="modulepreload" href="./js/games/round.js">
 <link rel="stylesheet" href="./css/app.css">
 </head>
 <body data-screen="home">
+<div id="loader" role="status" aria-label="Loading">
+  <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="#fff1ea"/><ellipse cx="60" cy="48" rx="36" ry="20" fill="#531f2e"/>
+    <g class="lick"><path d="M43 50v34a17 17 0 0 0 34 0V50z" fill="#ee8494" stroke="#531f2e" stroke-width="4" stroke-linejoin="round"/><path d="M60 52v30" stroke="#b94b68" stroke-width="3" stroke-linecap="round"/></g>
+    <path d="M24 48a36 20 0 0 1 72 0z" fill="#531f2e"/><rect x="40" y="31" width="40" height="8" rx="4" fill="#fff1ea"/></svg>
+  <p>Still loading. Your connection may be slow.</p>
+</div>
+<noscript><p style="position:fixed;inset:0;z-index:21;display:grid;place-content:center;background:#16384c;color:#fff;font:600 18px system-ui;text-align:center;margin:0;padding:24px">Tongue Tag needs JavaScript to run.</p></noscript>
 <canvas id="stage" aria-hidden="true"></canvas>
 
 <main id="home">

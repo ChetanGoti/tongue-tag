@@ -1,5 +1,5 @@
-@font-face { font-family: "Baloo 2"; src: url("../fonts/baloo2.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
-@font-face { font-family: "Chelsea Market"; src: url("../fonts/chelsea-market.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url("../fonts/baloo2.woff2") format("woff2"); font-weight: 400 800; font-display: block; }
+@font-face { font-family: "Chelsea Market"; src: url("../fonts/chelsea-market.woff2") format("woff2"); font-display: block; }
 
 /* Colours and the title font come from the chosen game (js/games/index.js sets these). */
 :root {
