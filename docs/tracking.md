@@ -2,7 +2,7 @@
 
 | Part | File | What it does |
 |---|---|---|
-| Warm-up | `web/js/warmup.js`, `features.js` | Learns the player's mouth from six short poses, and picks the better of two ways to read it. In memory only. |
+| Warm-up | `web/js/warmup.js`, `features.js` | Learns the player's mouth from six short poses, and picks the better of two ways to read it. `memory.js` keeps the result in the browser for the next visit. |
 | Camera | `web/js/face.js`, `tracker-worker.js` | Runs the tracker in a worker, so the game keeps drawing at full speed while a camera picture is read. |
 | Tracker | `web/js/tracker.js`, `roi.js` | Port of GNM's crop logic: square box, +20 %, 448 × 448, black padding; whole-frame start refined 3 times, then the previous frame's box. LiteRT.js on the CPU (XNNPack, threads). |
 | Head | `web/js/head.js` (`Head`) | Mean head + 24 identity and 152 expression components (24 per eye region, 72 lower face, all 32 tongue), int16 in `head.bin` (6.9 MB). |

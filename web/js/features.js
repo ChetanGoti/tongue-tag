@@ -83,7 +83,7 @@ export function classify(cal, f, prev) {
 // Google's small model finds the mouth well but often misses the tongue on a webcam (in a
 // test on 2026-12-21 straight and left looked like "tongue in"). So each frame a small image patch
 // around the mouth, aligned to the mouth corners, is compared with the player's own warm-up
-// patches (k nearest neighbours). Patches stay in memory; nothing is saved.
+// patches (k nearest neighbours). The patches stay in this browser (memory.js).
 
 export const PATCH_W = 24, PATCH_H = 18;
 
@@ -144,6 +144,9 @@ export class PatchModel {
     const nn = this.items.map((it) => this.neighbours(it.v, 1, it.i)[0]?.d ?? 0).sort((a, b) => a - b);
     this.farLimit = 2.5 * (nn[Math.floor(nn.length * 0.9)] || 1);
   }
+
+  // a model saved on an earlier visit (memory.js)
+  static restore(items, k, farLimit) { return Object.assign(Object.create(PatchModel.prototype), {items, k, farLimit}); }
 
   neighbours(v, k, skipFrame = null) {
     const best = [];

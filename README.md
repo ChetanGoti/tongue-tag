@@ -21,7 +21,8 @@ The server gives out the seal (`server/results.mjs`). It signs a ticket when the
 
 ## Privacy
 
-- All face detection runs in the player's browser. No picture, video or face data leaves the device, and nothing is recorded.
+- All face detection runs in the player's browser. No picture, video or face data leaves the device.
+- The warm-up is remembered in the browser: learnt thresholds and small mouth samples (24 × 18 values each). Players can redo it, or delete it under "About and privacy".
 - The face model (33 MB) is downloaded once from Hugging Face, checked, and kept in the browser.
 - The page counts anonymous visits, rounds and scores. First-time visitors see a notice first, can say no, and nothing is sent before they answer. See [Statistics](#statistics).
 - A score gets a public page only when the player shares it. The page has no name and no picture of the player.

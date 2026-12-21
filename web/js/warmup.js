@@ -1,5 +1,5 @@
 // The warm-up: four tongue positions and two decoys, recorded for a few seconds each.
-// It learns this player's mouth in this light, so it runs once per visit. Kept in memory only.
+// It learns this player's mouth in this light, so it runs once; memory.js keeps the result in this browser.
 import {buildCalibration, featureSelfTest, PatchModel} from './features.js';
 
 export const STEPS = [

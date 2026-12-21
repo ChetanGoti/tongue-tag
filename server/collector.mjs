@@ -32,7 +32,7 @@ export const EVENTS = {
   input: {method},
   model: {ms: num(600000), threads: num(64)},
   camera: {ok: flag, reason: text(40)},
-  warmup: {ok: flag, method: oneOf('patch', 'features'), in: percent, straight: percent, left: percent, right: percent},
+  warmup: {ok: flag, saved: flag, method: oneOf('patch', 'features'), in: percent, straight: percent, left: percent, right: percent},
   start: {game, method, round: num(10000)},
   end: {game, method, score: num(100000), reason: oneOf('time', 'hearts'), seconds: num(600), combo: num(10000), good: num(10000), missed: num(10000), hurt: num(10), fps: num(240)},
   share: {game, method, how: oneOf('device', 'post', 'copy', 'save')},

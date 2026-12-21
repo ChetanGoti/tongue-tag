@@ -9,6 +9,7 @@ import {Sound} from './sound.js';
 import {Analytics} from './analytics.js';
 import {Warmup} from './warmup.js';
 import {drawCard, MODE_TEXT} from './card.js';
+import {remember, remembered, recall, forget} from './memory.js';
 
 const $ = (id) => document.getElementById(id);
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -148,7 +149,8 @@ function askHow(problem = '') {
     title: game.title,
     body: problem ? [problem] : [game.how],
     buttons: [
-      {text: problem ? 'Try the camera again' : 'Play with my tongue', main: true, go: useTongue},
+      {text: problem ? 'Try the camera again' : 'Play with my tongue', main: true, go: () => useTongue()},
+      ...(remembered() ? [{text: 'New player? Do the six faces', go: () => useTongue(true)}] : []),
       {text: TOUCH ? 'Play with my finger' : 'Play with the arrow keys', go: useHands},
       {text: 'Back', go: goHome},
     ],
@@ -163,12 +165,13 @@ async function useHands() {
   if (await artReady()) startRound();
 }
 
-async function useTongue() {
+// fresh: do the warm-up even when this browser remembers one
+async function useTongue(fresh = false) {
   const {game} = app, bar = $('panel-bar').firstElementChild;
   stats.track('input', {method: 'camera'});
   if (app.face && !app.face.stopped) {              // the camera is already on
     input.useCamera();
-    if (await artReady()) (input.learnt ? startRound : startWarmup)();
+    if (await artReady()) (input.learnt && !fresh ? startRound : startWarmup)();
     return;
   }
   panel({title: 'Getting ready', body: ['Allow the camera when your browser asks.', 'Getting the face model: 33 MB, only the first time.'], bar: true,
@@ -209,7 +212,12 @@ async function useTongue() {
     stats.track('error', {where: 'tracking', message: String(e.message).slice(0, 120)});
     if (app.game) askHow(`Face tracking stopped: ${e.message}`);
   });
-  if (await artReady()) startWarmup();
+  const known = fresh ? null : recall();
+  if (!(await artReady())) return;
+  if (!known) { startWarmup(); return; }
+  input.learnt = known; app.known = true;
+  stats.track('warmup', {ok: true, saved: true});
+  startRound();
 }
 
 // ---- camera frames ------------------------------------------------------------------------
@@ -263,7 +271,7 @@ function finishWarmup() {
   const names = {in: 'tongue in', straight: 'straight', left: 'left', right: 'right'};
   devLog(`warmup-${Date.now()}.json`, {samples: w.samples, frames: w.frames, method: r?.method, featureAcc: r?.featureAcc, patchAcc: r?.patchAcc, ua: navigator.userAgent});
   stats.track('warmup', r ? {ok: true, method: r.method, ...Object.fromEntries(Object.entries(r.accuracy).map(([k, v]) => [k, pct(v)]))} : {ok: false});
-  if (r) { input.learnt = r; input.votes = []; }
+  if (r) { input.learnt = r; input.votes = []; app.known = false; remember(r); }
   if (r && !r.weak.length) { startRound(); return; }
   show('setup');
   panel({
@@ -349,6 +357,11 @@ function showResult() {
          buttons: [{text: 'Play again', main: true, go: startRound}, {text: 'Share my score', go: share},
                    {text: `Play ${other.title}`, half: true, go: () => pick(other)}, {text: 'All games', half: true, go: goHome}],
          foot: input.method === 'camera' ? 'Or hold your tongue straight out to play again.' : ''});
+  // a remembered tongue may not fit today's light: offer the way out where it is needed
+  if (input.method === 'camera' && app.known && !app.result.good) {
+    panel({title, body: [big, 'Did it miss your tongue? The light may be different from last time.'],
+           buttons: [{text: 'Do the six faces again', main: true, go: startWarmup}, {text: 'Play again', half: true, go: startRound}, {text: 'All games', half: true, go: goHome}]});
+  }
 }
 
 // ---- sharing ------------------------------------------------------------------------------
@@ -398,7 +411,7 @@ function pause() {
   if (app.screen !== 'play') return;
   show('paused');
   panel({title: 'Paused', buttons: [{text: 'Keep playing', main: true, go: () => show('play')},
-    ...(input.method === 'camera' ? [{text: 'Do the warm-up again', go: startWarmup}] : []),
+    ...(input.method === 'camera' ? [{text: 'Do the six faces again', go: startWarmup}] : []),
     {text: 'Change controls', go: () => askHow()}, {text: 'All games', go: goHome}]});
 }
 $('pause').onclick = pause;
@@ -426,11 +439,11 @@ $('about').onclick = function about() {
   show('setup');
   panel({
     title: 'About and privacy',
-    body: ['The camera picture is read on this device. It is never sent or saved. The face model comes from Hugging Face, which sees that download like any other website would.',
+    body: ['The camera picture is read on this device and never sent. The warm-up keeps small samples of your mouth in this browser, so you don’t have to repeat it. The face model comes from Hugging Face, which sees that download like any other website would.',
            stats.blocked ? 'Your browser asks not to be tracked, so visits are not counted.'
              : `To see how many people play, the page counts visits, rounds and scores under a random number, with your type of device and browser. No name, no pictures. A score you share gets its own public page. Counting is ${stats.on ? 'on' : 'off'}.`,
            credits],
-    buttons: [...(stats.blocked ? [] : [{text: stats.on ? 'Stop counting me' : 'Count me again', go: () => { stats.on = !stats.on; about(); }}]), {text: 'Done', main: true, go: goHome}],
+    buttons: [...(stats.blocked ? [] : [{text: stats.on ? 'Stop counting me' : 'Count me again', go: () => { stats.on = !stats.on; about(); }}]), ...(remembered() ? [{text: 'Delete my saved tongue', go: () => { forget(); input.forget(); about(); }}] : []), {text: 'Done', main: true, go: goHome}],
   });
 };
 
@@ -500,13 +513,15 @@ stats.track('open');
 const wanted = gameById(new URLSearchParams(location.search).get('game'));
 const enter = () => { if (wanted) pick(wanted); else goHome(); };     // ?game=frog links straight to a game
 
+const NOTICE = '2';      // raise it when the notice says something new: everyone sees it once more
+
 // Shown once per browser, before anything else. Counting starts only after it has been answered.
 function welcome() {
   goHome();
   show('welcome');
   stats.waiting = true;
   const done = (count) => () => {
-    localStorage.setItem('tt-notice', '1');
+    localStorage.setItem('tt-notice', NOTICE);
     stats.on = count;
     stats.waiting = false;
     enter();
@@ -516,12 +531,12 @@ function welcome() {
   const counted = !stats.blocked && stats.on;
   panel({
     title: 'Your face stays private',
-    body: [lead, 'All face detection happens in this browser, on your own device. Nothing is recorded, and the camera only turns on if you choose to play with your tongue.',
+    body: [lead, 'All face detection happens in this browser, on your own device. The camera only turns on if you choose to play with your tongue. What it learns about your tongue is kept in this browser, and you can delete it.',
            ...(counted ? ['To see how many people play, we only count visits, rounds and scores, with the type of device and browser. No name, no account.'] : [])],
     buttons: [{text: 'Got it, let’s play', main: true, go: done(stats.on)}, ...(counted ? [{text: 'Play without being counted', go: done(false)}] : [])],
   });
 }
-if (localStorage.getItem('tt-notice')) enter(); else welcome();
+if (localStorage.getItem('tt-notice') === NOTICE) enter(); else welcome();
 
 // ---- the first moment ---------------------------------------------------------------------
 
