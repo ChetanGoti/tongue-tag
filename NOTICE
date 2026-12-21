@@ -1,0 +1,16 @@
+Tongue Tag
+Copyright 2026 Chetan Goti
+
+This product includes and builds on work by Google LLC, licensed under the Apache License 2.0:
+
+- GLR v4 small face landmark model, loaded unchanged from https://huggingface.co/google/glr-v4
+- GNM Head v4 (https://huggingface.co/google/gnm-v4). web/data/head.bin and head.json are a
+  reduced version made by tools/export_head.py: fewer components, 16-bit values.
+- GNM prediction code (https://github.com/google/GNM). web/js/tracker.js and web/js/roi.js are a
+  JavaScript port of its cropping and tracking logic.
+- LiteRT.js 2.6.0 (@litertjs/core, @litertjs/wasm-utils). One import path in core/index.js is changed.
+
+Fonts, under the SIL Open Font License 1.1: Baloo 2 and Chelsea Market.
+The licence texts are next to the fonts in web/fonts/.
+
+The game pictures in web/art/ were made with Google Gemini and edited for this project.

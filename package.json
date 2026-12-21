@@ -1,0 +1,17 @@
+{
+  "name": "tongue-tag",
+  "version": "1.0.0",
+  "description": "Browser games you play with your tongue",
+  "license": "Apache-2.0",
+  "private": true,
+  "repository": "github:ChetanGoti/tongue-tag",
+  "type": "module",
+  "engines": {"node": ">=22.13"},
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "start": "node --disable-warning=ExperimentalWarning server/server.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
+    "art": "node tools/art.mjs",
+    "deploy": "npx wrangler deploy"
+  }
+}

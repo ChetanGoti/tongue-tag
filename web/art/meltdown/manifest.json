@@ -1,0 +1,22 @@
+{
+ "sprites": {
+  "scoop-pistachio": {
+   "file": "scoop-pistachio.webp"
+  },
+  "scoop-raspberry": {
+   "file": "scoop-raspberry.webp"
+  },
+  "scoop-apricot": {
+   "file": "scoop-apricot.webp"
+  },
+  "cone": {
+   "file": "cone.webp"
+  },
+  "chilli": {
+   "file": "chilli.webp"
+  },
+  "table": {
+   "file": "table.webp"
+  }
+ }
+}

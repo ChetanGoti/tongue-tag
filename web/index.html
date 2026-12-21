@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tongue Tag: games you play with your tongue</title>
+<meta name="description" content="Stick your tongue out to play. Two small games that follow your tongue through the camera, right in your browser. The camera picture never leaves your device.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 8h26v5H3z' fill='%23531f2e'/><path d='M8 11h16v11a8 8 0 0 1-16 0z' fill='%23ee8494'/><path d='M16 11v10' stroke='%23b94b68' stroke-width='2'/></svg>">
+<link rel="preload" href="./fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/app.css">
+</head>
+<body data-screen="home">
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<main id="home">
+  <h1>Tongue Tag</h1>
+  <div id="doors"></div>
+  <canvas id="picker" aria-hidden="true"></canvas>
+  <p id="home-hint">Pick a game</p>
+</main>
+
+<div id="hud" hidden>
+  <div class="hud-score"><b id="score">0</b><span id="combo"></span></div>
+  <div class="hud-mid"><span id="game-title"></span><span class="time" role="timer"><i id="time"></i></span></div>
+  <div class="hud-right"><span id="hearts" role="img"></span>
+    <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></div>
+</div>
+
+<div id="me" hidden>
+  <div class="me-view"><canvas id="head"></canvas><video id="video" playsinline muted></video></div>
+  <i class="me-dot"></i>
+  <button id="me-swap" aria-label="Show the camera instead of the 3D head"></button>
+</div>
+
+<section id="warm" hidden aria-live="polite">
+  <h2 id="warm-title"></h2>
+  <p id="warm-sub"></p>
+</section>
+
+<div id="count" hidden aria-live="assertive"></div>
+<p id="say" role="status" hidden></p>
+
+<section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+  <div class="panel-box">
+    <h2 id="panel-title" tabindex="-1"></h2>
+    <div id="panel-body"></div>
+    <div id="panel-bar" hidden><i></i></div>
+    <div id="panel-buttons"></div>
+    <p id="panel-foot"></p>
+  </div>
+</section>
+
+<nav id="corner">
+  <button id="sound"></button>
+  <span id="links"><a id="github" href="https://github.com/ChetanGoti/tongue-tag" target="_blank" rel="noopener">GitHub</a><button id="about">About and privacy</button></span>
+</nav>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

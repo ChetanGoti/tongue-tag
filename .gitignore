@@ -1,0 +1,21 @@
+# downloaded or made by `npm run setup`
+/third-party/
+/web/vendor/
+/web/model/
+/web/data/
+# local data
+/data/
+/logs/
+.wrangler/
+.dev.vars
+node_modules/
+__pycache__/
+.DS_Store
+# working files that stay on this computer
+/archive/
+/ideas/
+/art/inbox/
+/art/previous/
+/art/refs/
+/art/requests.html
+/web/test/

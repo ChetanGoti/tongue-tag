@@ -1,0 +1,18 @@
+{
+  "about": "What tools/art.mjs makes from each picture in art/inbox. key = the flat background colour to remove. sprites = the pieces in reading order (left to right, then the next row). anchors are fractions of the trimmed piece.",
+  "frog-pond": {"game": "frog", "whole": "pond", "width": 2560},
+  "frog-poses": {"game": "frog", "key": "#ff00ff", "sprites": [
+    {"name": "frog-idle", "height": 640, "size": 0.44, "anchors": {"mouth": [0.5, 0.33], "foot": [0.5, 0.98]}},
+    {"name": "frog-side", "height": 640, "size": 0.5, "anchors": {"mouth": [0.13, 0.31], "foot": [0.5, 0.98]}},
+    {"name": "frog-up", "height": 640, "size": 0.44, "anchors": {"mouth": [0.5, 0.1], "foot": [0.5, 0.98]}},
+    {"name": "frog-hurt", "height": 640, "size": 0.46, "anchors": {"mouth": [0.5, 0.35], "foot": [0.5, 0.98]}}]},
+  "frog-bugs": {"game": "frog", "key": "#ff00ff", "sprites": [
+    {"name": "firefly", "height": 420}, {"name": "wasp", "height": 560}, {"name": "dragonfly", "height": 480}]},
+  "frog-plants": {"game": "frog", "key": "#ff00ff", "sprites": [
+    {"name": "reed", "height": 1300, "anchors": {"base": [0.465, 0.985], "perch": [0.52, 0.5]}},
+    {"name": "pad", "width": 1300}]},
+  "meltdown-parts": {"game": "meltdown", "key": "#0000ff", "sprites": [
+    {"name": "scoop-pistachio", "width": 640}, {"name": "scoop-raspberry", "width": 640}, {"name": "scoop-apricot", "width": 640},
+    {"name": "cone", "width": 560}, {"name": "chilli", "height": 420}]},
+  "meltdown-table": {"game": "meltdown", "key": "#0000ff", "sprites": [{"name": "table", "width": 2000, "size": 1126}]}
+}

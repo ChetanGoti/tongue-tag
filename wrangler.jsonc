@@ -1,0 +1,14 @@
+{
+  // Cloudflare: see "Put it online" in the README.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tongue-tag",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {"directory": "web"},
+  // Your own copy: change this address, or remove "routes" and "workers_dev" to get a free workers.dev one.
+  "routes": [{"pattern": "tonguetag.chetangoti.com", "custom_domain": true}],
+  "workers_dev": false,
+  // "wrangler d1 create" prints the id that goes here
+  "d1_databases": [{"binding": "DB", "database_name": "tongue-tag", "database_id": "00000000-0000-0000-0000-000000000000"}],
+  "ratelimits": [{"name": "LIMIT", "namespace_id": "1001", "simple": {"limit": 60, "period": 60}}]
+}

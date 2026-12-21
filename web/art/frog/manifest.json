@@ -1,0 +1,42 @@
+{
+ "sprites": {
+  "pond": {
+   "file": "pond.webp"
+  },
+  "pad": {
+   "file": "pad.webp"
+  },
+  "reed": {
+   "file": "reed.webp",
+   "anchors": {
+    "base": [
+     0.465,
+     0.985
+    ],
+    "perch": [
+     0.52,
+     0.5
+    ]
+   }
+  },
+  "frog": {
+   "file": "frog.webp",
+   "anchors": {
+    "mouth": [
+     0.15,
+     0.31
+    ],
+    "foot": [
+     0.5,
+     0.98
+    ]
+   }
+  },
+  "firefly": {
+   "file": "firefly.webp"
+  },
+  "wasp": {
+   "file": "wasp.webp"
+  }
+ }
+}

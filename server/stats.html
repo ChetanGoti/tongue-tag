@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Tongue Tag statistics</title><link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink2: #666; --grid: #e7e7e7; --axis: #c2c2c2; --edge: rgba(11,11,11,.1); --up: #006c10; --down: #b32b2c;
+  --s1: #257de0; --s2: #f47230; --frog: #00b894; --meltdown: #f2a600; --other: #6a4ce2; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747; --edge: rgba(255,255,255,.1); --up: #53c556; --down: #eb6263;
+  --s1: #338ced; --s2: #e76624; --frog: #00a888; --meltdown: #d28e05; --other: #9887ef; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; display: grid; gap: 20px; }
+h1 { font-size: 24px; margin: 0; } h2 { font-size: 16px; margin: 0; } p { margin: 0; } .soft { color: var(--ink2); }
+.top, .filters { display: flex; gap: 12px 20px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; } .filters { justify-content: flex-start; }
+select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+#all { display: grid; gap: 20px; transition: opacity .15s; } #all.busy { opacity: .55; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
+.tile { padding: 16px 20px; } .tile b { display: block; font-size: 32px; font-weight: 600; line-height: 1.2; } .tile small { font-size: 13px; color: var(--ink2); } .up { color: var(--up); } .down { color: var(--down); }
+.row { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); align-items: start; }
+.box { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; padding: 18px 20px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+svg { display: block; width: 100%; height: 220px; overflow: visible; } svg text { fill: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hit { fill: transparent; outline: none; } .day:hover .hit, .day:focus-within .hit { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.bars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 8px 14px; align-items: center; } .bars > div { display: flex; align-items: center; gap: 8px; min-width: 0; outline-offset: 3px; }
+.bars i { height: 18px; min-width: 2px; background: var(--s1); border-radius: 0 4px 4px 0; } .bars b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th { font-weight: 500; color: var(--ink2); font-size: 13px; } th, td { padding: 7px 12px 7px 0; text-align: right; border-bottom: 1px solid var(--grid); } th:first-child, td:first-child { text-align: left; } .scroll { overflow: auto; max-height: 320px; }
+summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 12px; font-size: 13px; z-index: 9; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; }
+#tip div { display: flex; align-items: center; gap: 8px; } #tip i { width: 14px; height: 3px; border-radius: 2px; } #tip b { min-width: 2ch; }
+#empty { padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Tongue Tag statistics</h1><p class="soft" id="live"></p></div>
+  <div class="filters">
+    <label>Period <select id="days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select></label>
+    <label>Game <select id="game"><option value="">All games</option></select></label>
+  </div>
+  <p id="problem" role="alert"></p>
+  <div id="all"></div>
+</main>
+<div id="tip" role="status"></div>
+<script type="module">
+const $ = (id) => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const NAMES = {frog: 'Frog Pond', meltdown: 'Meltdown'}, gameName = (id) => NAMES[id] || id;
+const gameColour = (id) => (NAMES[id] ? `var(--${id})` : 'var(--other)');
+const fmt = (n) => (n === null || n === undefined ? '–' : n < 10000 ? Math.round(n).toLocaleString('en') : Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1}).format(n));
+const pct = (a, b) => (b ? Math.round(100 * a / b) + '%' : '–');
+const dayName = (d) => new Date(d + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+function el(tag, props = {}, ...kids) {      // text always goes in as text, never as markup
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === 'style' ? e.style.cssText = v : k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.filter((k) => k !== null)); return e;
+}
+const svg = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
+
+function tip(e, title, rows) {
+  const t = $('tip'); t.replaceChildren(el('p', {className: 'soft'}, title), ...rows.map(([v, name, c]) => el('div', {}, ...(c ? [el('i', {style: `background:${c}`})] : []), el('b', {}, String(v)), el('span', {className: 'soft'}, name))));
+  t.style.display = 'block';
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top, b = t.getBoundingClientRect();
+  t.style.left = Math.min(innerWidth - b.width - 8, x + 14) + 'px'; t.style.top = Math.max(8, y - b.height - 10) + 'px';
+}
+const hide = () => { $('tip').style.display = 'none'; };
+function hover(e, title, rows) { e.addEventListener('pointermove', (ev) => tip(ev, title, rows)); e.addEventListener('focus', (ev) => tip(ev, title, rows)); e.addEventListener('pointerleave', hide); e.addEventListener('blur', hide); }
+
+function table(head, rows) { return el('div', {className: 'scroll'}, el('table', {}, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', {}, h)))), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, String(c)))))))); }
+const asTable = (head, rows) => el('details', {}, el('summary', {}, 'Show as a table'), table(head, rows));
+const box = (title, note, ...kids) => el('section', {className: 'box'}, el('div', {}, el('h2', {}, title), note ? el('p', {className: 'soft'}, note) : null), ...kids);
+
+function columns(daily, series) {      // stacked columns per day. series: [{name, colour, get}]
+  const W = 620, H = 220, L = 38, B = 22, T = 8, max = Math.max(1, ...daily.map((d) => series.reduce((t, s) => t + s.get(d), 0)));
+  const raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = Math.max(1, [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw)), top = Math.ceil(max / step) * step;
+  const y = (v) => T + (H - B - T) * (1 - v / top), slot = (W - L) / daily.length, bw = Math.min(24, Math.max(1, slot - 2));
+  const s = svg('svg', {viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': series.map((x) => x.name).join(' and ') + ' per day'});
+  for (let v = 0; v <= top; v += step) { s.append(svg('line', {x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? 'var(--grid)' : 'var(--axis)'}), svg('text', {x: L - 8, y: y(v) + 4, 'text-anchor': 'end'}, v.toLocaleString('en'))); }
+  const every = Math.ceil(daily.length / 7);
+  daily.forEach((d, i) => {
+    const g = svg('g', {class: 'day'}), x = L + slot * i, bx = x + (slot - bw) / 2; let base = 0;
+    const hit = svg('rect', {class: 'hit', x, y: T, width: slot, height: H - B - T, tabindex: 0, 'aria-label': `${dayName(d.day)}: ` + series.map((q) => `${q.name} ${q.get(d)}`).join(', ')});
+    hover(hit, dayName(d.day), [...series].reverse().map((q) => [q.get(d), q.name, q.colour]));
+    const parts = series.map((q) => ({q, v: q.get(d)})).filter((p) => p.v > 0);
+    parts.forEach((p, k) => {
+      const last = k === parts.length - 1, y1 = y(base + p.v), y0 = y(base) - (k ? 2 : 0), h = Math.max(1, y0 - y1), r = last ? Math.min(4, bw / 2, h) : 0; base += p.v;
+      g.append(svg('path', {d: `M${bx} ${y1 + h}V${y1 + r}Q${bx} ${y1} ${bx + r} ${y1}H${bx + bw - r}Q${bx + bw} ${y1} ${bx + bw} ${y1 + r}V${y1 + h}Z`, fill: p.q.colour, 'pointer-events': 'none'}));
+    });
+    g.prepend(hit); s.append(g);
+    if ((daily.length - 1 - i) % every === 0) s.append(svg('text', {x: x + slot / 2, y: H - 4, 'text-anchor': i === daily.length - 1 && daily.length > 7 ? 'end' : 'middle'}, dayName(d.day)));
+  });
+  const legend = series.length > 1 ? el('div', {className: 'legend'}, ...series.map((q) => el('span', {}, el('i', {style: `background:${q.colour}`}), q.name))) : null;
+  return [legend, s, asTable(['Day', ...series.map((q) => q.name)], daily.slice().reverse().map((d) => [dayName(d.day), ...series.map((q) => q.get(d))]))].filter(Boolean);
+}
+
+function bars(rows, tipFor) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return el('div', {className: 'bars'}, ...rows.flatMap((r, i) => { const d = el('div', {tabIndex: 0}, el('i', {style: `width:${84 * r[1] / max}%`}), el('b', {}, fmt(r[1]))); hover(d, r[0], tipFor(r, i)); return [el('span', {title: r[0]}, r[0]), d]; }));
+}
+const steps = (rows) => bars(rows, (r, i) => [[fmt(r[1]), 'visitors'], ...(i ? [[pct(r[1], rows[0][1]), 'of the first step'], [pct(r[1], rows[i - 1][1]), 'of the step before']] : [])]);
+
+function tile(label, value, now, before, days) {
+  let small = el('small', {}, ' ');
+  if (before !== undefined) { const diff = now - before; small = el('small', {}, diff ? el('span', {className: diff > 0 ? 'up' : 'down'}, `${diff > 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}`) : 'Same', days === 1 ? ' on yesterday' : ` on the ${days} days before`); }
+  else if (now) small.textContent = now;
+  return el('div', {className: 'tile'}, el('span', {className: 'soft'}, label), el('b', {}, value), small);
+}
+
+const REFUSED = {NotAllowedError: 'Permission refused', NotFoundError: 'No camera', NotReadableError: 'Camera busy', OverconstrainedError: 'Camera not suitable'};
+let langs, regions; try { langs = new Intl.DisplayNames('en', {type: 'language'}); regions = new Intl.DisplayNames('en', {type: 'region'}); } catch { /* old browser */ }
+const named = (dn, v) => { try { return dn?.of(v) || v; } catch { return v; } };
+
+function render(r) {
+  $('live').textContent = `${r.live} here in the last 5 minutes. ${fmt(r.ever)} visitors ever.`;
+  const sel = $('game'), have = [...sel.options].map((o) => o.value);
+  for (const id of r.games) if (!have.includes(id)) sel.append(el('option', {value: id}, gameName(id)));
+  if (!r.ever) { $('all').replaceChildren(el('p', {id: 'empty'}, 'No visits yet. Open the game in another tab and play a round: it shows up here within a few seconds.')); return; }
+  const t = r.total, p = r.previous, b = r.breakdown, q = r.quality;
+  const ids = [...new Set(r.daily.flatMap((d) => Object.keys(d.rounds)))].sort();
+  const list = (title, rows, note) => box(title, note, rows.length ? bars(rows, (x) => [[fmt(x[1]), 'visitors'], [pct(x[1], t.visitors), 'of all']]) : el('p', {className: 'soft'}, 'Nothing yet.'));
+  const names = (rows, f = (x) => x, none = 'Unknown') => rows.map((x) => [x.name ? f(x.name) : none, x.n]);
+  $('all').replaceChildren(
+    el('div', {className: 'tiles'},
+      tile('Visitors', fmt(t.visitors), t.visitors, p.visitors, r.days), tile('New visitors', fmt(t.fresh), t.fresh, p.fresh, r.days),
+      tile('Rounds finished', fmt(t.rounds), t.rounds, p.rounds, r.days), tile('Rounds per player', t.players ? (t.rounds / t.players).toFixed(1) : '–', t.players ? `${fmt(t.players)} players` : ''),
+      tile('Came back next day', pct(r.day1.back, r.day1.base), r.day1.base ? `${r.day1.back} of ${r.day1.base} new visitors` : 'Too early to say'),
+      tile('Came back within a week', pct(r.week.back, r.week.base), r.week.base ? `${r.week.back} of ${r.week.base} new visitors` : 'Too early to say')),
+    el('div', {className: 'row'},
+      box('Visitors per day', '', ...columns(r.daily, [{name: 'New', colour: 'var(--s1)', get: (d) => d.fresh}, {name: 'Returning', colour: 'var(--s2)', get: (d) => d.returning}])),
+      box('Rounds finished per day', '', ...(ids.length ? columns(r.daily, ids.map((id) => ({name: gameName(id), colour: gameColour(id), get: (d) => d.rounds[id] || 0}))) : [el('p', {className: 'soft'}, 'No finished rounds in this period.')]))),
+    el('div', {className: 'row'},
+      box('How far visitors get', 'Each step counts a visitor once.', steps(r.funnel)),
+      box('Playing with the tongue', 'Where people drop out between choosing the camera and playing.', steps(r.camera),
+        Object.keys(q.refused).length ? el('p', {className: 'soft'}, 'Tries where the camera failed: ' + Object.entries(q.refused).map(([k, n]) => `${REFUSED[k] || k} ${n}`).join(', ') + '.') : null)),
+    box('Games', '', r.perGame.length ? table(['Game', 'Rounds', 'Players', 'Middle score', 'Top score', 'Lasted the round', 'Played by tongue'],
+      r.perGame.map((g) => [gameName(g.id), fmt(g.rounds), fmt(g.players), fmt(g.score), fmt(g.top), pct(g.survived, 1), pct(g.tongue, 1)])) : el('p', {className: 'soft'}, 'No finished rounds in this period.')),
+    el('div', {className: 'row'}, list('Device', names(b.device)), list('System', names(b.os)), list('Browser', names(b.browser)),
+      list('Came from', names(b.from, (x) => x, 'Direct or unknown'), 'The linking site, or utm_source in the link.'), list('Country', names(b.country, (x) => named(regions, x)), 'Known only when the host reports it.'), list('Language', names(b.lang, (x) => named(langs, x)))),
+    el('div', {className: 'row'},
+      box('How well it runs', 'Middle value over all players.', table(['', ''], [['Camera pictures read per second', fmt(q.fps)], ['Face model ready after', q.load === null ? '–' : (q.load / 1000).toFixed(1) + ' s'], ['Time on the page', q.stay === null ? '–' : q.stay < 90 ? q.stay + ' s' : Math.round(q.stay / 60) + ' min'],
+        ...[['in', 'Tongue in, read correctly'], ['straight', 'Straight, read correctly'], ['left', 'Left, read correctly'], ['right', 'Right, read correctly']].map(([k, n]) => [n, q.warmup[k] === null ? '–' : Math.round(q.warmup[k]) + '%'])])),
+      box('Errors', '', r.errors.length ? table(['What happened', 'Times', 'Visitors', 'Last'], r.errors.map((e) => [`${e.place || ''}: ${e.message || ''}`, e.n, e.visitors, new Date(e.latest).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})])) : el('p', {className: 'soft'}, 'None in this period.'))));
+}
+
+let asked = 0;
+async function load(quiet) {
+  const mine = ++asked; if (!quiet) $('all').classList.add('busy');
+  try {
+    const res = await fetch(`/api/stats?days=${$('days').value}&tz=${-new Date().getTimezoneOffset()}&game=${encodeURIComponent($('game').value)}`);
+    if (!res.ok) throw new Error(res.status === 403 ? 'Open this page with its key: /stats?key=…' : `The statistics did not load (${res.status}).`);
+    const r = await res.json();
+    if (mine === asked) { $('problem').textContent = ''; if (!(quiet && document.querySelector('details[open], .hit:focus'))) render(r); }
+  } catch (e) { $('problem').textContent = e.message; } finally { if (mine === asked) $('all').classList.remove('busy'); }
+}
+$('days').onchange = $('game').onchange = () => load();
+setInterval(() => { if (!document.hidden) load(true); }, 20000);
+load();
+</script>
+</body>
+</html>
